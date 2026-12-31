@@ -1,0 +1,36 @@
+{
+  "name": "ARTEX (Codespaces, Docker-in-Docker)",
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {
+      "version": "latest",
+      "moby": true,
+      "dockerDashComposeVersion": "v2",
+      "installDockerBuildx": true
+    }
+  },
+  "privileged": true,
+  "workspaceFolder": "/workspaces/artex",
+  "mounts": [
+    "source=artex-dind-docker,target=/var/lib/docker,type=volume"
+  ],
+  "forwardPorts": [8787],
+  "portsAttributes": {
+    "8787": {
+      "label": "ARTEX Console",
+      "onAutoForward": "notify"
+    }
+  },
+  "postCreateCommand": "bash .devcontainer/codespaces-start.sh --check",
+  "hostRequirements": {
+    "cpus": 2,
+    "memory": "8gb"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-containers"
+      ]
+    }
+  }
+}
