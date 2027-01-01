@@ -1,0 +1,49 @@
+name: Build Arabic ARTEX image
+
+# Builds the fork's image with the Arabic UI (web/src/i18n/locales/ar.json)
+# and publishes it to GHCR so the Codespaces script can pull it without
+# building anything on the CodeSpace. Only runs in this fork.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "web/src/i18n/**"
+      - "web/src/app/globals.css"
+      - "Dockerfile"
+      - ".github/workflows/artex-ar-image.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ghcr.io/alsadeghamd9-boop/artex:ar
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/alsadeghamd9-boop/artex:ar
+          build-args: |
+            ARTEX_VERSION=0.7.3-ar
+            ARTEX_REVISION=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
