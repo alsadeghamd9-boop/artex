@@ -61,7 +61,9 @@ services:
     restart: unless-stopped
 
   artex:
-    image: ghcr.io/baarai/artex:${ARTEX_IMAGE_TAG:-0.7.3}
+    # ARTEX_IMAGE lets the Codespaces script use the fork's Arabic build;
+    # unset means the published upstream image.
+    image: ${ARTEX_IMAGE:-ghcr.io/baarai/artex:${ARTEX_IMAGE_TAG:-0.7.3}}
     extra_hosts:
           -  "host.docker.internal:host-gateway"
     # Agent processes run as an unprivileged executor (-exec-uid): no setuid program

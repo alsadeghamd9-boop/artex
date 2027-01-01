@@ -30,6 +30,9 @@ cd "$ROOT"
 
 COMPOSE_FILE="docker-compose.ghcr.yml"
 COMPOSE=(docker compose -f "$COMPOSE_FILE")
+# Fork image with the Arabic UI. It is used when reachable; otherwise the
+# upstream image is used so the stack still starts.
+ARABIC_IMAGE="ghcr.io/alsadeghamd9-boop/artex:ar"
 ENV_FILE="$ROOT/.env"
 HEALTH_URL="http://127.0.0.1:8787/api/health"
 SETUP_TOKEN_RE='Setup token for the \/setup page: '
@@ -172,6 +175,27 @@ setup_token() {
   "${COMPOSE[@]}" logs artex 2>&1 | grep "$SETUP_TOKEN_RE" | tail -n 1 | sed -E "s/.*${SETUP_TOKEN_RE}//" || true
 }
 
+choose_image() {
+  if [ -n "${ARTEX_IMAGE:-}" ]; then return 0; fi
+  if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
+    export ARTEX_IMAGE="$ARABIC_IMAGE"
+    return 0
+  fi
+  if command -v gh >/dev/null 2>&1; then
+    local token user
+    token="$(gh auth token 2>/dev/null || true)"
+    user="${GITHUB_USER:-$(gh api user -q .login 2>/dev/null || true)}"
+    if [ -n "$token" ] && [ -n "$user" ] && printf '%s' "$token" | docker login ghcr.io -u "$user" --password-stdin >/dev/null 2>&1; then
+      if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
+        export ARTEX_IMAGE="$ARABIC_IMAGE"
+        return 0
+      fi
+    fi
+  fi
+  log "NOTE: $ARABIC_IMAGE is not reachable (missing or private); using the upstream image instead."
+  unset ARTEX_IMAGE || true
+}
+
 cmd_check() {
   require_tools
   log "Docker is ready: $(docker --version)"
@@ -205,6 +229,8 @@ cmd_status() {
 cmd_start() {
   require_tools
   write_env
+  choose_image
+  log "Using ARTEX image: ${ARTEX_IMAGE:-ghcr.io/baarai/artex:${ARTEX_IMAGE_TAG:-from .env}}"
   log "Pulling ARTEX images from GHCR (first run downloads several GB)"
   "${COMPOSE[@]}" --profile build-only pull
   log "Starting PostgreSQL, artex, artex-runner, artex-worker and artex-egress-proxy"

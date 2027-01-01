@@ -9,8 +9,8 @@ actions and literal command/API examples intact when adding translations.
 
 The registered locales are English (`en`), Turkish (`tr`), Spanish (`es`), French
 (`fr`), Indonesian (`id`), Brazilian Portuguese (`pt-BR`), Simplified Chinese
-(`zh-CN`), Traditional Chinese (Taiwan, `zh-TW`), Vietnamese (`vi`) and German
-(`de`). The Preferences language control renders
+(`zh-CN`), Traditional Chinese (Taiwan, `zh-TW`), Vietnamese (`vi`), German
+(`de`) and Arabic (`ar`, right-to-left). The Preferences language control renders
 `LOCALES` directly. A saved
 `artex.locale` browser preference takes priority over browser language detection;
 otherwise an exact language tag, then its base language, is matched. Chinese tags
@@ -54,3 +54,11 @@ The German dictionary was translated from the English source keys and follows th
 terminology of the German documentation (`README.de.md`, `INSTALL.de.md`,
 `CONTRIBUTING.de.md`), including the informal du address. It has the same
 interface-only scope.
+
+The Arabic dictionary (`ar`) was translated from the English source keys into
+Modern Standard Arabic with security-tooling terminology. It is the first
+right-to-left locale: `DIRECTIONS.ar` is `rtl`, so `<html dir>`, the Radix
+DirectionProvider and logical CSS utilities mirror the layout. The bundled Latin
+font falls back to the system Arabic font through `html[dir="rtl"]` in
+`globals.css`. It has the same interface-only scope: backend data, model output,
+identifiers and literal commands stay unchanged.

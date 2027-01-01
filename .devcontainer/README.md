@@ -3,7 +3,8 @@
 الملفات في الفولدر ده إضافة بس. كود ARTEX الأصلي ما اتغيرش.
 
 - `.devcontainer/devcontainer.json`: يجهز Codespace بـ Docker-in-Docker (Docker جوه الـ Codespace) ويفتح البورت 8787.
-- `.devcontainer/codespaces-start.sh`: سكربت واحد يعمل `.env` بأسرار جديدة، ينزل صور ARTEX من GHCR، يشغل `postgres` + `artex` + `artex-runner` + `artex-worker` + `artex-egress-proxy`، ويطبع رابط الكونسول و setup token.
+- `.devcontainer/codespaces-start.sh`: سكربت واحد يعمل `.env` بأسرار جديدة، ينزل صور ARTEX من GHCR، يشغل `postgres` + `artex` + `artex-runner` + `artex-worker` + `artex-egress-proxy`، ويطبع رابط الكونسول و setup token. بيستخدم صورة النسخة المترجمة `ghcr.io/alsadeghamd9-boop/artex:ar` لو متاحة، ويرجع لصورة `ghcr.io/baarai/artex:0.7.3` لو مش متاحة.
+- `.github/workflows/artex-ar-image.yml`: يبني صورة `ghcr.io/alsadeghamd9-boop/artex:ar` من الفورك (فيها واجهة ARTEX بالعربي) وينشرها على GHCR تلقائياً.
 
 ## الخطوات
 
@@ -51,6 +52,14 @@ bash .devcontainer/codespaces-start.sh --token
 ```bash
 docker compose -f docker-compose.ghcr.yml logs artex | grep "Setup token"
 ```
+
+### الواجهة بالعربي
+
+- بعد ما تفتح الكونسول وتسجل الدخول، افتح قائمة المستخدم (تحت خالص في السايدبار) → **Preferences** → **Language** → **العربية**.
+- لو لغة المتصفح عربي، ARTEX هيختار العربي لوحده أول مرة.
+- الواجهة كلها عربية واتجاهها من اليمين للشمال (RTL)، والأكواد والأوامر والعناوين الإنجليزية بتفضل زي ما هي.
+- لو الـ Codespace كان شغال من قبل: اعمل `git pull` في التيرمنال، وبعدها شغّل `bash .devcontainer/codespaces-start.sh` عشان ينزل الصورة الجديدة ويعيد تشغيل `artex`.
+- لو الصورة `ghcr.io/alsadeghamd9-boop/artex:ar` مش متاحة (مثلاً لسه بتتبني أو الحزمة خاصة)، السكربت بيشتغل بالصورة الأصلية والواجهة تفضل إنجليزي. تقدر تشوف حالة البناء من <https://github.com/alsadeghamd9-boop/artex/actions>.
 
 ### أوامر تانية
 
