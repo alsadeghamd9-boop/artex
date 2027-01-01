@@ -1,0 +1,36 @@
+name: Fix RTL CSS formatting
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Apply biome formatting to globals.css
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('fs');
+          const p = 'web/src/app/globals.css';
+          let s = fs.readFileSync(p, 'utf8');
+          const oldStr = '      var(--font-sans), "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, "Geeza Pro", Arial,\n      system-ui, sans-serif;';
+          const newStr = '      var(--font-sans), "Segoe UI", "Noto Sans Arabic", "Noto Naskh Arabic", Tahoma, "Geeza Pro", Arial, system-ui,\n      sans-serif;';
+          if (!s.includes(oldStr)) throw new Error('font pattern not found');
+          fs.writeFileSync(p, s.replace(oldStr, newStr));
+          NODE
+
+      - name: Commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add web/src/app/globals.css
+          git commit -m "Format RTL font fallback rule for biome"
+          git push origin main
