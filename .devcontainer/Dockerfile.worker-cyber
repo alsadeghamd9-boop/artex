@@ -134,17 +134,17 @@ RUN set -eux; \
         wafw00f==2.4.2 \
         arjun==2.2.7 \
         dirsearch==0.5.0 \
-        mitmproxy==12.3.2 \
+        mitmproxy==11.0.2 \
         pwntools==4.15.1 \
         sqlmap==1.10.12 \
-        certipy-ad==5.1.0 \
+        certipy-ad==4.8.2 \
         coercer==2.4.3 \
         pypykatz==0.6.13 \
         ldapdomaindump==0.10.0 \
         droopescan==1.45.1 \
         sslyze==7.1.0; \
     python3 -m venv /opt/wapiti-venv; \
-    /opt/wapiti-venv/bin/pip install --no-cache-dir wapiti3==3.3.8; \
+    /opt/wapiti-venv/bin/pip install --no-cache-dir wapiti3==3.2.3; \
     python3 -m venv /opt/semgrep-venv; \
     /opt/semgrep-venv/bin/pip install --no-cache-dir semgrep==1.190.0; \
     python3 -m venv /opt/netexec-venv; \
