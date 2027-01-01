@@ -1,0 +1,44 @@
+name: MCP DB task (temporary)
+
+on:
+  workflow_dispatch:
+    inputs:
+      sql:
+        description: SQL to run
+        required: true
+      mode:
+        description: query or exec
+        required: false
+        default: query
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install psql
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Run SQL
+        env:
+          DSN: ${{ secrets.ARTEX_PG_DSN }}
+          SQL: ${{ inputs.sql }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DSN" ]; then echo "::error title=NO_DSN::ARTEX_PG_DSN secret is not set"; exit 1; fi
+          printf '%s' "$SQL" > /tmp/q.sql
+          if [ "$MODE" = "query" ]; then
+            psql "$DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f /tmp/q.sql > /tmp/out.txt 2>/tmp/err.txt || { sed -n '1,20p' /tmp/err.txt; exit 1; }
+          else
+            psql "$DSN" -v ON_ERROR_STOP=1 -f /tmp/q.sql > /tmp/out.txt 2>&1
+          fi
+          python3 - <<'PY'
+          data=open('/tmp/out.txt','rb').read().decode('utf-8','replace')
+          data=data.replace('%','%25').replace('\n','~').replace('\r','')
+          n=2500
+          chunks=[data[i:i+n] for i in range(0, min(len(data), 25000), n)] or ['']
+          for i,c in enumerate(chunks):
+              print(f"::notice title=OUT{i}::{c}")
+          PY
