@@ -1,0 +1,31 @@
+name: Deploy ARTEX on Altare (one-time)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install altr
+        run: curl -fsSL https://altare.gg/install.sh | ALTR_INSTALL_DIR=/usr/local/bin sh
+
+      - name: Sign in with saved session
+        env:
+          ALTARE_CFG: ${{ secrets.ALTARE_CFG }}
+        run: |
+          mkdir -p ~/.config/altr
+          printf '%s' "$ALTARE_CFG" > ~/.config/altr/config.json
+          chmod 600 ~/.config/altr/config.json
+          altr whoami
+
+      - name: Create Docker app
+        env:
+          ARTEX_PG_DSN: ${{ secrets.ARTEX_PG_DSN }}
+        run: |
+          altr docker create artex ghcr.io/alsadeghamd9-boop/artex:ar \
+            --port 8787 --memory 2048 --cpu 100 --location de-fra \
+            --env "ARTEX_SANDBOX=off" \
+            --env "ARTEX_PG_DSN=$ARTEX_PG_DSN" \
+            --env "ARTEX_JWT_KEY_DIR=/app/data/keys" || true
+          altr docker info artex || true
