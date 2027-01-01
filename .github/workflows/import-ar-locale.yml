@@ -31,6 +31,8 @@ jobs:
           rm -rf /tmp/payload
           mkdir -p /tmp/payload
           unzip -q /tmp/payload.zip -d /tmp/payload
+          # GITHUB_TOKEN cannot push workflow files; the build workflow is added via the API.
+          rm -f /tmp/payload/.github/workflows/artex-ar-image.yml
           cp -a /tmp/payload/. .
           chmod +x .devcontainer/codespaces-start.sh
 
@@ -40,5 +42,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -m "Add Arabic UI locale (ar), RTL styles, fork image workflow and Codespaces image selection"
+          git commit -m "Add Arabic UI locale (ar), RTL styles and Codespaces image selection"
           git push origin main
