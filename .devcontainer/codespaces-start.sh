@@ -23,6 +23,11 @@
 #   ARTEX_LLM_BASE_URL, ARTEX_LLM_MODEL
 #                       override the default provider endpoints
 #   ARTEX_IMAGE_TAG     GHCR image tag (default 0.7.3)
+#
+# The script also looks for the fork's cyber-security worker image
+# (ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest). When it is reachable
+# it writes ARTEX_WORKER_IMAGE into .env so every task sandbox uses it;
+# otherwise the upstream worker image is used.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -33,6 +38,9 @@ COMPOSE=(docker compose -f "$COMPOSE_FILE")
 # Fork image with the Arabic UI. It is used when reachable; otherwise the
 # upstream image is used so the stack still starts.
 ARABIC_IMAGE="ghcr.io/alsadeghamd9-boop/artex:ar"
+# Fork worker image with the cyber-security toolset. Same rule: use it when
+# reachable, otherwise fall back to the upstream worker image.
+CYBER_WORKER_IMAGE="ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest"
 ENV_FILE="$ROOT/.env"
 HEALTH_URL="http://127.0.0.1:8787/api/health"
 SETUP_TOKEN_RE='Setup token for the \/setup page: '
@@ -175,31 +183,65 @@ setup_token() {
   "${COMPOSE[@]}" logs artex 2>&1 | grep "$SETUP_TOKEN_RE" | tail -n 1 | sed -E "s/.*${SETUP_TOKEN_RE}//" || true
 }
 
-choose_image() {
-  if [ -n "${ARTEX_IMAGE:-}" ]; then return 0; fi
-  if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
-    export ARTEX_IMAGE="$ARABIC_IMAGE"
-    return 0
-  fi
+ghcr_login() {
   if [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_USER:-}" ] && printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin >/dev/null 2>&1; then
-    if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
-      export ARTEX_IMAGE="$ARABIC_IMAGE"
-      return 0
-    fi
+    return 0
   fi
   if command -v gh >/dev/null 2>&1; then
     local token user
     token="$(gh auth token 2>/dev/null || true)"
     user="${GITHUB_USER:-$(gh api user -q .login 2>/dev/null || true)}"
     if [ -n "$token" ] && [ -n "$user" ] && printf '%s' "$token" | docker login ghcr.io -u "$user" --password-stdin >/dev/null 2>&1; then
-      if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
-        export ARTEX_IMAGE="$ARABIC_IMAGE"
-        return 0
-      fi
+      return 0
     fi
+  fi
+  return 1
+}
+
+choose_image() {
+  if [ -n "${ARTEX_IMAGE:-}" ]; then return 0; fi
+  if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
+    export ARTEX_IMAGE="$ARABIC_IMAGE"
+    return 0
+  fi
+  if ghcr_login && docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
+    export ARTEX_IMAGE="$ARABIC_IMAGE"
+    return 0
   fi
   log "NOTE: $ARABIC_IMAGE is not reachable (missing or private); using the upstream image instead."
   unset ARTEX_IMAGE || true
+}
+
+choose_worker_image() {
+  if [ -n "${ARTEX_WORKER_IMAGE:-}" ] && [ "${ARTEX_WORKER_IMAGE}" != "$CYBER_WORKER_IMAGE" ]; then
+    return 0
+  fi
+  if docker manifest inspect "$CYBER_WORKER_IMAGE" >/dev/null 2>&1; then
+    export ARTEX_WORKER_IMAGE="$CYBER_WORKER_IMAGE"
+    return 0
+  fi
+  if ghcr_login && docker manifest inspect "$CYBER_WORKER_IMAGE" >/dev/null 2>&1; then
+    export ARTEX_WORKER_IMAGE="$CYBER_WORKER_IMAGE"
+    return 0
+  fi
+  log "NOTE: $CYBER_WORKER_IMAGE is not reachable (missing or private); using the upstream worker image instead."
+  export ARTEX_WORKER_IMAGE=""
+}
+
+# set_env_var KEY VALUE: replace KEY=... in .env, append it when missing, or
+# delete the line when VALUE is empty. Existing lines of other keys stay.
+set_env_var() {
+  local key="$1" value="$2"
+  [ -f "$ENV_FILE" ] || return 0
+  if grep -q "^${key}=" "$ENV_FILE"; then
+    if [ -n "$value" ]; then
+      sed -i "s|^${key}=.*|${key}=${value}|" "$ENV_FILE"
+    else
+      sed -i "/^${key}=/d" "$ENV_FILE"
+    fi
+  elif [ -n "$value" ]; then
+    printf '\n%s=%s\n' "$key" "$value" >> "$ENV_FILE"
+  fi
 }
 
 cmd_check() {
@@ -236,7 +278,10 @@ cmd_start() {
   require_tools
   write_env
   choose_image
+  choose_worker_image
+  set_env_var ARTEX_WORKER_IMAGE "${ARTEX_WORKER_IMAGE:-}"
   log "Using ARTEX image: ${ARTEX_IMAGE:-ghcr.io/baarai/artex:${ARTEX_IMAGE_TAG:-from .env}}"
+  log "Using ARTEX worker image: ${ARTEX_WORKER_IMAGE:-ghcr.io/baarai/artex-worker:${ARTEX_IMAGE_TAG:-from .env}}"
   log "Pulling ARTEX images from GHCR (first run downloads several GB)"
   "${COMPOSE[@]}" --profile build-only pull
   log "Starting PostgreSQL, artex, artex-runner, artex-worker and artex-egress-proxy"

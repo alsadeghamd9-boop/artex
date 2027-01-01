@@ -331,7 +331,9 @@ services:
   # Images the runner instantiates per task. They are pulled with
   # `docker compose -f docker-compose.ghcr.yml --profile build-only pull`.
   artex-worker:
-    image: ghcr.io/baarai/artex-worker:${ARTEX_IMAGE_TAG:-0.7.3}
+    # ARTEX_WORKER_IMAGE lets the Codespaces script use the fork's cyber
+    # security worker image; unset means the published upstream image.
+    image: ${ARTEX_WORKER_IMAGE:-ghcr.io/baarai/artex-worker:${ARTEX_IMAGE_TAG:-0.7.3}}
     profiles: ["build-only"]
 
   artex-egress-proxy:

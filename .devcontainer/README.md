@@ -5,6 +5,8 @@
 - `.devcontainer/devcontainer.json`: يجهز Codespace بـ Docker-in-Docker (Docker جوه الـ Codespace) ويفتح البورت 8787.
 - `.devcontainer/codespaces-start.sh`: سكربت واحد يعمل `.env` بأسرار جديدة، ينزل صور ARTEX من GHCR، يشغل `postgres` + `artex` + `artex-runner` + `artex-worker` + `artex-egress-proxy`، ويطبع رابط الكونسول و setup token. بيستخدم صورة النسخة المترجمة `ghcr.io/alsadeghamd9-boop/artex:ar` لو متاحة، ويرجع لصورة `ghcr.io/baarai/artex:0.7.3` لو مش متاحة.
 - `.github/workflows/artex-ar-image.yml`: يبني صورة `ghcr.io/alsadeghamd9-boop/artex:ar` من الفورك (فيها واجهة ARTEX بالعربي) وينشرها على GHCR تلقائياً.
+- `.devcontainer/Dockerfile.worker-cyber`: صورة worker للفورك مبنية على `ghcr.io/baarai/artex-worker:0.7.3` ومضاف عليها أدوات الأمن السيبراني (فحص شبكات وويب وثغرات، كلمات مرور، Active Directory، تحليل حزم، استغلال، وأدوات حديثة زي nuclei وtrivy وtrufflehog).
+- `.github/workflows/artex-worker-cyber.yml`: يبني صورة الـ worker دي وينشرها على `ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest` (ووسم `1.0.0`) بعد اختبار سريع إن الأدوات موجودة.
 
 ## الخطوات
 
@@ -60,6 +62,13 @@ docker compose -f docker-compose.ghcr.yml logs artex | grep "Setup token"
 - الواجهة كلها عربية واتجاهها من اليمين للشمال (RTL)، والأكواد والأوامر والعناوين الإنجليزية بتفضل زي ما هي.
 - لو الـ Codespace كان شغال من قبل: اعمل `git pull` في التيرمنال، وبعدها شغّل `bash .devcontainer/codespaces-start.sh` عشان ينزل الصورة الجديدة ويعيد تشغيل `artex`.
 - لو الصورة `ghcr.io/alsadeghamd9-boop/artex:ar` مش متاحة (مثلاً لسه بتتبني أو الحزمة خاصة)، السكربت بيشتغل بالصورة الأصلية والواجهة تفضل إنجليزي. تقدر تشوف حالة البناء من <https://github.com/alsadeghamd9-boop/artex/actions>.
+
+### صورة الـ worker بأدوات الأمن السيبراني
+
+- السكربت بيدور على `ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest`. لو وصلها، بيكتب في `.env` السطر `ARTEX_WORKER_IMAGE=ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest` (ويحدّث `.env` القديم كمان)، وبعدها كل مهمة جديدة تشتغل في ساندبوكس فيه الأدوات دي.
+- لو الصورة مش متاحة (مثلاً لسه بتتبني أو الحزمة خاصة)، السكربت بيرجع لصورة `ghcr.io/baarai/artex-worker:0.7.3` العادية ويكتب NOTE.
+- بعد ما الشغل يبدأ: لو الصادر العربي أو القديم شغال، اعمل `git pull` ثم `bash .devcontainer/codespaces-start.sh` عشان `artex-runner` ياخد `ARTEX_WORKER_IMAGE` الجديد.
+- القيود جوه الساندبوكس مقصودة: مفيش صلاحيات root/raw socket ومفيش كتابة غير في `/workspace` و`/tmp` و`/home/exec`، والخروج للنت بس عن طريق بروكسي المهمة. أدوات زي `masscan` و`aircrack-ng` و`tcpdump` و`bettercap` موجودة بس محتاجة صلاحيات مش متاحة جوه الساندبوكس.
 
 ### أوامر تانية
 
