@@ -1,0 +1,60 @@
+name: Check cyber worker image (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Inspect tools in the image
+        run: |
+          IMAGE=ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest
+          docker pull "$IMAGE"
+          docker run --rm \
+            --read-only --cap-drop ALL --security-opt no-new-privileges:true --user 10001:10001 \
+            --tmpfs /tmp:rw,noexec,nosuid,size=512m \
+            --tmpfs /home/exec:rw,nosuid,size=128m,uid=10001,gid=10001,mode=0700 \
+            --entrypoint /bin/bash "$IMAGE" -c '
+              missing=""
+              present=""
+              for t in nmap masscan naabu dnsx dnsrecon dig nc netcat socat \
+                httpx subfinder amass katana gau waybackurls whatweb wafw00f theHarvester recon-ng \
+                nuclei nikto ffuf gobuster feroxbuster dirsearch wfuzz arjun dalfox xsstrike commix \
+                sqlmap wpscan testssl.sh sslscan hydra medusa john hashcat fcrackzip \
+                nxc netexec psexec.py secretsdump.py smbmap enum4linux-ng ldapsearch snmpwalk \
+                aircrack-ng tshark tcpdump bettercap mitmproxy msfconsole searchsploit \
+                trivy trufflehog gitleaks semgrep osv-scanner syft grype pwn certipy coercer \
+                pypykatz kerbrute; do
+                if command -v "$t" >/dev/null 2>&1; then present="$present $t"; else missing="$missing $t"; fi
+              done
+              echo "MISSING:$missing"
+              echo "PRESENT_COUNT:$(echo $present | wc -w)"
+              echo "CYBER_BIN:$(ls /opt/cyber/bin 2>/dev/null | tr "\n" " ")"
+              echo "USR_LOCAL_BIN:$(ls /usr/local/bin 2>/dev/null | tr "\n" " ")"
+              echo "VENV_BIN:$(ls /opt/venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "DIRSEARCH_BIN:$(ls /opt/dirsearch-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "COERCER_BIN:$(ls /opt/coercer-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "WAPITI_BIN:$(ls /opt/wapiti-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "SEMGREP_BIN:$(ls /opt/semgrep-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "NETEXEC_BIN:$(ls /opt/netexec-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "ENUM_BIN:$(ls /opt/enum4linux-ng-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "XSSTRIKE_BIN:$(ls /opt/xsstrike-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "HARVESTER_BIN:$(ls /opt/harvester-venv/bin 2>/dev/null | tr "\n" " ")"
+              echo "SPIDERFOOT:$(ls -d /opt/spiderfoot* 2>/dev/null | tr "\n" " ")"
+              echo "GEM_BIN:$(find /var/lib/gems /usr/lib/ruby /usr/local -maxdepth 5 -type f -name wpscan 2>/dev/null | tr "\n" " ")"
+              echo "WPS_OK:$(command -v wpscan || true)"
+              echo "MSF_OK:$(command -v msfconsole || true)"
+            ' > /tmp/out.txt 2>&1 || true
+          cat /tmp/out.txt
+          tail -c 7000 /tmp/out.txt | tr '\n' '~' | sed 's/%/%25/g' > /tmp/tail.txt
+          echo "::error title=CHECK::$(cat /tmp/tail.txt)"
