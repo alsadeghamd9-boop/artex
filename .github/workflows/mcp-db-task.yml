@@ -7,8 +7,8 @@ on:
         description: SQL to run
         required: false
         default: ''
-      sql_b64:
-        description: Base64 SQL to run (instead of sql)
+      sql_url:
+        description: URL of gzipped SQL to run (instead of sql)
         required: false
         default: ''
       mode:
@@ -27,14 +27,18 @@ jobs:
         env:
           DSN: ${{ secrets.ARTEX_PG_DSN }}
           SQL: ${{ inputs.sql }}
-          SQL_B64: ${{ inputs.sql_b64 }}
-          MODE: ${{ inputs.mode }}
+          SQL_URL: ${{ inputs.sql_url }}
         run: |
           set +e
           ann() { python3 -c 'import sys; d=sys.argv[1].replace("%","%25").replace("\n","~").replace("\r",""); print("::notice title="+sys.argv[2]+"::"+d)' "$1" "$2"; }
           fail() { python3 -c 'import sys; d=sys.argv[1].replace("%","%25").replace("\n","~").replace("\r","")[:8000]; print("::error title="+sys.argv[2]+"::"+d)' "$1" "$2"; }
           if [ -z "$DSN" ]; then fail "ARTEX_PG_DSN secret is not set" NO_DSN; exit 1; fi
-          if [ -n "$SQL_B64" ]; then printf '%s' "$SQL_B64" | base64 -d > /tmp/q.sql; else printf '%s' "$SQL" > /tmp/q.sql; fi
+          if [ -n "$SQL_URL" ]; then
+            curl -fsSL --retry 3 "$SQL_URL" -o /tmp/q.sql.gz || { fail "download SQL failed" DL_FAIL; exit 1; }
+            gzip -dc /tmp/q.sql.gz > /tmp/q.sql || { fail "bad gzip SQL" GZ_FAIL; exit 1; }
+          else
+            printf '%s' "$SQL" > /tmp/q.sql
+          fi
           docker run --rm -i -e DSN="$DSN" -v /tmp/q.sql:/q.sql:ro postgres:16-alpine psql "$DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f /q.sql > /tmp/out.txt 2>/tmp/err.txt
           rc=$?
           if [ $rc -ne 0 ]; then fail "$(cat /tmp/err.txt /tmp/out.txt | head -c 4000)" SQL_FAIL; exit 1; fi
