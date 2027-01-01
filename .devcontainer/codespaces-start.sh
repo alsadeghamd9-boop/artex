@@ -181,6 +181,12 @@ choose_image() {
     export ARTEX_IMAGE="$ARABIC_IMAGE"
     return 0
   fi
+  if [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_USER:-}" ] && printf '%s' "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_USER" --password-stdin >/dev/null 2>&1; then
+    if docker manifest inspect "$ARABIC_IMAGE" >/dev/null 2>&1; then
+      export ARTEX_IMAGE="$ARABIC_IMAGE"
+      return 0
+    fi
+  fi
   if command -v gh >/dev/null 2>&1; then
     local token user
     token="$(gh auth token 2>/dev/null || true)"
