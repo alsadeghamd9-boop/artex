@@ -191,8 +191,14 @@ RUN set -eux; \
     printf '%s\n' '#!/bin/sh' 'exec /opt/xsstrike-venv/bin/python3 /opt/XSStrike/xsstrike.py "$@"' > /usr/local/bin/xsstrike; \
     printf '%s\n' '#!/bin/sh' 'exec /opt/enum4linux-ng-venv/bin/python3 /opt/enum4linux-ng/enum4linux-ng.py "$@"' > /usr/local/bin/enum4linux-ng; \
     printf '%s\n' '#!/bin/sh' 'exec /opt/exploitdb/searchsploit "$@"' > /usr/local/bin/searchsploit; \
+    ln -sf /usr/bin/testssl /usr/local/bin/testssl.sh; \
     chmod 0755 /usr/local/bin/nuclei /usr/local/bin/nikto /usr/local/bin/commix /usr/local/bin/xsstrike /usr/local/bin/enum4linux-ng /usr/local/bin/searchsploit; \
     if [ -d /opt/spiderfoot-venv ]; then printf '%s\n' '#!/bin/sh' 'exec /opt/spiderfoot-venv/bin/python3 /opt/spiderfoot/sf.py "$@"' > /usr/local/bin/sf; chmod 0755 /usr/local/bin/sf; fi; \
+    for b in /opt/cyber/bin/*; do \
+        n="$(basename "$b")"; \
+        if [ "$n" = nuclei ]; then continue; fi; \
+        if [ ! -e "/usr/local/bin/$n" ]; then ln -sf "$b" "/usr/local/bin/$n"; fi; \
+    done; \
     for v in /opt/venv /opt/dirsearch-venv /opt/coercer-venv /opt/wapiti-venv /opt/semgrep-venv /opt/netexec-venv /opt/enum4linux-ng-venv /opt/xsstrike-venv /opt/harvester-venv /opt/spiderfoot-venv; do \
         [ -d "$v/bin" ] || continue; \
         for f in "$v"/bin/*; do \
