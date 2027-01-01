@@ -18,27 +18,30 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-      - name: Install psql
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Run SQL
         env:
           DSN: ${{ secrets.ARTEX_PG_DSN }}
           SQL: ${{ inputs.sql }}
           MODE: ${{ inputs.mode }}
         run: |
-          set -euo pipefail
-          if [ -z "$DSN" ]; then echo "::error title=NO_DSN::ARTEX_PG_DSN secret is not set"; exit 1; fi
+          set -uo pipefail
+          ann() { python3 -c 'import sys; d=sys.argv[1].replace("%","%25").replace("\n","~").replace("\r",""); print("::notice title="+sys.argv[2]+"::"+d)' "$1" "$2"; }
+          fail() { python3 -c 'import sys; d=sys.argv[1].replace("%","%25").replace("\n","~").replace("\r","")[:8000]; print("::error title="+sys.argv[2]+"::"+d)' "$1" "$2"; }
+          if [ -z "$DSN" ]; then fail "ARTEX_PG_DSN secret is not set" NO_DSN; exit 1; fi
+          ann "secret-present" INFO
           printf '%s' "$SQL" > /tmp/q.sql
           if [ "$MODE" = "query" ]; then
-            psql "$DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f /tmp/q.sql > /tmp/out.txt 2>/tmp/err.txt || { sed -n '1,20p' /tmp/err.txt; exit 1; }
+            docker run --rm -i -e DSN="$DSN" -v /tmp/q.sql:/q.sql:ro postgres:16-alpine psql "$DSN" -v ON_ERROR_STOP=1 -At -F $'\t' -f /q.sql > /tmp/out.txt 2>/tmp/err.txt
           else
-            psql "$DSN" -v ON_ERROR_STOP=1 -f /tmp/q.sql > /tmp/out.txt 2>&1
+            docker run --rm -i -e DSN="$DSN" -v /tmp/q.sql:/q.sql:ro postgres:16-alpine psql "$DSN" -v ON_ERROR_STOP=1 -f /q.sql > /tmp/out.txt 2>&1
           fi
+          rc=$?
+          if [ $rc -ne 0 ]; then fail "$(cat /tmp/err.txt /tmp/out.txt | head -c 4000)" SQL_FAIL; echo "exit=$rc"; cat /tmp/err.txt; exit 1; fi
           python3 - <<'PY'
           data=open('/tmp/out.txt','rb').read().decode('utf-8','replace')
           data=data.replace('%','%25').replace('\n','~').replace('\r','')
-          n=2500
-          chunks=[data[i:i+n] for i in range(0, min(len(data), 25000), n)] or ['']
+          n=3000
+          chunks=[data[i:i+n] for i in range(0, min(len(data), 30000), n)] or ['']
           for i,c in enumerate(chunks):
               print(f"::notice title=OUT{i}::{c}")
           PY
