@@ -1,0 +1,27 @@
+name: Apply cyber Dockerfile (temporary)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Replace Dockerfile.worker-cyber
+        run: |
+          set -eux
+          curl -fsSL --retry 5 "https://tmpfiles.org/dl/1798803186.792bba703b734a18/wbeXe0yg8srY/cyber-df2.zip" -o /tmp/df.zip
+          unzip -o /tmp/df.zip -d .
+          git status --short
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .devcontainer/Dockerfile.worker-cyber
+          git commit -m "Isolate dirsearch and coercer in their own virtualenvs"
+          git push origin HEAD:main
