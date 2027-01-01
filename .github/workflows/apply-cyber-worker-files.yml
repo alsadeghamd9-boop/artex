@@ -17,7 +17,7 @@ jobs:
       - name: Download and apply files
         run: |
           set -eux
-          curl -fsSL --retry 5 "https://tmpfiles.org/dl/wpeLeT7N0yTH/cyber-files.zip" -o /tmp/files.zip
+          curl -fsSL --retry 5 "https://tmpfiles.org/dl/1798801495.2be96ade4b013d2d/wpeLeT7N0yTH/cyber-files.zip" -o /tmp/files.zip
           unzip -o /tmp/files.zip -d .
           git status --short
           git config user.name "github-actions[bot]"
