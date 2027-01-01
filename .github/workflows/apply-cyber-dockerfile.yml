@@ -17,11 +17,11 @@ jobs:
       - name: Replace Dockerfile.worker-cyber
         run: |
           set -eux
-          curl -fsSL --retry 5 "https://tmpfiles.org/dl/1798842817.4e28af00eba45690/wmeAehNQ8dVb/cyber-df3.zip" -o /tmp/df.zip
+          curl -fsSL --retry 5 "https://tmpfiles.org/dl/1798843190.c6f774dfaa343e66/wheZeox5MhP6/cyber-df4.zip" -o /tmp/df.zip
           unzip -o /tmp/df.zip -d .
           git status --short
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add .devcontainer/Dockerfile.worker-cyber
-          git commit -m "Expose standalone cyber tools on /usr/local/bin"
+          git commit -m "Expose standalone cyber tools and testssl.sh on /usr/local/bin"
           git push origin HEAD:main
