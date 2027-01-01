@@ -133,16 +133,18 @@ RUN set -eux; \
         smbmap==1.10.8 \
         wafw00f==2.4.2 \
         arjun==2.2.7 \
-        dirsearch==0.5.0 \
         mitmproxy==11.0.2 \
         pwntools==4.15.1 \
         sqlmap==1.10.12 \
         certipy-ad==4.8.2 \
-        coercer==2.4.3 \
         pypykatz==0.6.13 \
         ldapdomaindump==0.10.0 \
         droopescan==1.45.1 \
         sslyze==7.1.0; \
+    python3 -m venv /opt/dirsearch-venv; \
+    /opt/dirsearch-venv/bin/pip install --no-cache-dir dirsearch==0.5.0; \
+    python3 -m venv /opt/coercer-venv; \
+    /opt/coercer-venv/bin/pip install --no-cache-dir coercer==2.4.3; \
     python3 -m venv /opt/wapiti-venv; \
     /opt/wapiti-venv/bin/pip install --no-cache-dir wapiti3==3.2.3; \
     python3 -m venv /opt/semgrep-venv; \
@@ -191,7 +193,7 @@ RUN set -eux; \
     printf '%s\n' '#!/bin/sh' 'exec /opt/exploitdb/searchsploit "$@"' > /usr/local/bin/searchsploit; \
     chmod 0755 /usr/local/bin/nuclei /usr/local/bin/nikto /usr/local/bin/commix /usr/local/bin/xsstrike /usr/local/bin/enum4linux-ng /usr/local/bin/searchsploit; \
     if [ -d /opt/spiderfoot-venv ]; then printf '%s\n' '#!/bin/sh' 'exec /opt/spiderfoot-venv/bin/python3 /opt/spiderfoot/sf.py "$@"' > /usr/local/bin/sf; chmod 0755 /usr/local/bin/sf; fi; \
-    for v in /opt/venv /opt/wapiti-venv /opt/semgrep-venv /opt/netexec-venv /opt/enum4linux-ng-venv /opt/xsstrike-venv /opt/harvester-venv /opt/spiderfoot-venv; do \
+    for v in /opt/venv /opt/dirsearch-venv /opt/coercer-venv /opt/wapiti-venv /opt/semgrep-venv /opt/netexec-venv /opt/enum4linux-ng-venv /opt/xsstrike-venv /opt/harvester-venv /opt/spiderfoot-venv; do \
         [ -d "$v/bin" ] || continue; \
         for f in "$v"/bin/*; do \
             n="$(basename "$f")"; \
@@ -203,7 +205,7 @@ RUN set -eux; \
     done; \
     wp="$(find /var/lib/gems /usr/local -type f -name wpscan 2>/dev/null | head -n 1 || true)"; \
     if [ -n "$wp" ]; then ln -sf "$wp" /usr/local/bin/wpscan; fi; \
-    for d in /opt/cyber /opt/nuclei-templates /opt/nikto /opt/exploitdb /opt/wordlists /opt/commix /opt/XSStrike /opt/enum4linux-ng /opt/theHarvester /opt/venv /opt/wapiti-venv /opt/semgrep-venv /opt/netexec-venv /opt/enum4linux-ng-venv /opt/xsstrike-venv /opt/harvester-venv /opt/spiderfoot /opt/spiderfoot-venv; do \
+    for d in /opt/cyber /opt/nuclei-templates /opt/nikto /opt/exploitdb /opt/wordlists /opt/commix /opt/XSStrike /opt/enum4linux-ng /opt/theHarvester /opt/venv /opt/dirsearch-venv /opt/coercer-venv /opt/wapiti-venv /opt/semgrep-venv /opt/netexec-venv /opt/enum4linux-ng-venv /opt/xsstrike-venv /opt/harvester-venv /opt/spiderfoot /opt/spiderfoot-venv; do \
         if [ -e "$d" ]; then chmod -R a+rX "$d"; fi; \
     done; \
     rm -rf /tmp/* /root/.cache
