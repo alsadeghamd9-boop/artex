@@ -50,6 +50,7 @@ jobs:
           tags: |
             ghcr.io/alsadeghamd9-boop/artex-worker-cyber:latest
             ghcr.io/alsadeghamd9-boop/artex-worker-cyber:1.0.0
+            ghcr.io/alsadeghamd9-boop/artex-worker-cyber:${{ github.sha }}
           build-args: |
             ARTEX_VERSION=0.7.3-cyber-1.0.0
             ARTEX_REVISION=${{ github.sha }}
