@@ -356,6 +356,36 @@ RUN set -eux; \
     test -x /opt/pentest-mcp/node_modules/.bin/pentest-mcp; \
     ln -sf /opt/pentest-mcp/node_modules/.bin/pentest-mcp /usr/local/bin/pentest-mcp; \
     npm cache clean --force
+
+# Preinstall three complementary open-source MCP servers, each in its own venv,
+# so the seeded stdio rows start without pip reaching the network at runtime:
+# - cve-mcp (mukul975/cve-mcp-server, Apache-2.0, pinned commit): CVE/EPSS/KEV/
+#   MITRE ATT&CK/OSV vulnerability intelligence (NVD/EPSS/KEV keyless).
+# - openosint (OpenOSINT/OpenOSINT, MIT, PyPI): 21 passive OSINT tools
+#   (WHOIS/RDAP/DNS/IP/breach/paste/dorks), passive by default, keyless.
+# - semgrep (official Semgrep CLI `semgrep mcp`, LGPL-2.1): local SAST scans,
+#   custom rules, AST (no account needed for local scans).
+ARG CVE_MCP_COMMIT=d666bac3743574cecc98bcbf524558c2bf0d8e61
+ARG OPENOSINT_VERSION=2.44.1
+ARG SEMGREP_VERSION=1.190.0
+RUN set -eux; \
+    mkdir -p /opt/cve-mcp-src; \
+    curl -fsSL "https://github.com/mukul975/cve-mcp-server/archive/${CVE_MCP_COMMIT}.tar.gz" \
+      | tar -xz --strip-components=1 -C /opt/cve-mcp-src; \
+    python3 -m venv /opt/cve-mcp; \
+    /opt/cve-mcp/bin/pip install --no-cache-dir /opt/cve-mcp-src "mcp<2"; \
+    test -x /opt/cve-mcp/bin/cve-mcp; \
+    ln -sf /opt/cve-mcp/bin/cve-mcp /usr/local/bin/cve-mcp; \
+    rm -rf /opt/cve-mcp-src; \
+    python3 -m venv /opt/openosint; \
+    /opt/openosint/bin/pip install --no-cache-dir "openosint==${OPENOSINT_VERSION}" "mcp<2"; \
+    test -x /opt/openosint/bin/openosint-mcp; \
+    ln -sf /opt/openosint/bin/openosint-mcp /usr/local/bin/openosint-mcp; \
+    python3 -m venv /opt/semgrep; \
+    /opt/semgrep/bin/pip install --no-cache-dir "semgrep==${SEMGREP_VERSION}"; \
+    test -x /opt/semgrep/bin/semgrep; \
+    ln -sf /opt/semgrep/bin/semgrep /usr/local/bin/semgrep; \
+    semgrep --version
 # Agent processes run as the executor with HOME and XDG_CACHE_HOME in the data
 # directory (server/execpriv_unix.go); the browsers installed above stay in root's
 # cache, which /root's 0711 lets the executor reach.
