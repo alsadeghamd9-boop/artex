@@ -32,7 +32,7 @@ jobs:
             --build-arg ARTEX_VERSION=0.7.3-cyber-1.0.0 \
             --build-arg CYBER_IMAGE_VERSION=1.0.0 \
             -t cyber-debug:latest . > /tmp/build.log 2>&1; then
-            tail -c 3500 /tmp/build.log | tr '\n' '~' | sed 's/%/%25/g' > /tmp/tail.txt
+            tail -c 9000 /tmp/build.log | tr '\n' '~' | sed 's/%/%25/g' > /tmp/tail.txt
             echo "::error title=BUILD_TAIL::$(cat /tmp/tail.txt)"
             exit 1
           fi
