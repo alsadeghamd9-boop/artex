@@ -1170,7 +1170,7 @@
   "http://host:port or socks5://host:port (empty = direct)": "http://host:port أو socks5://المضيف:المنفذ (إذا ترك فارغًا = اتصال مباشر)",
   "Human": "البشر",
   "Human approval (when the model decides \"ask\")": "الموافقة البشرية (عندما يقرر النموذج «السؤال»)",
-  "I have read and agree to {terms}": "لقد قرأت الشروط والموافقة {terms} وأوافق عليها",
+  "I have read and agree to {terms}": "لقد قرأت ووافقت على {terms}",
   "I have read and agree to all the terms": "لقد قرأت جميع الشروط وأوافق عليها",
   "Icon": "أيقونة",
   "ICP filing": "تقديم طلب ICP",
