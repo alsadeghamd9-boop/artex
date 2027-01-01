@@ -1,0 +1,34 @@
+name: MCP file push (temporary)
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        required: true
+      path:
+        required: true
+      message:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Replace file and push
+        env:
+          URL: ${{ inputs.url }}
+          TARGET: ${{ inputs.path }}
+          MSG: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 "$URL" -o /tmp/payload.gz
+          gzip -dc /tmp/payload.gz > "$TARGET"
+          git config user.name "alsadeghamd9-boop"
+          git config user.email "alsadeghamd9@gmail.com"
+          git add "$TARGET"
+          git commit -m "$MSG"
+          git push
