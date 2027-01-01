@@ -15,11 +15,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install altr
-        run: curl -fsSL https://altare.gg/install.sh | ALTR_INSTALL_DIR=/usr/local/bin sh
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/bin"
+          if curl -fsSL https://altare.gg/install.sh -o /tmp/install.sh && head -1 /tmp/install.sh | grep -q '^#!'; then
+            ALTR_INSTALL_DIR="$HOME/.local/bin" sh /tmp/install.sh || true
+          fi
+          if [ ! -x "$HOME/.local/bin/altr" ]; then
+            curl -fsSL --retry 3 -o "$HOME/.local/bin/altr" https://github.com/yohanesokta/uptime.go/releases/download/altare-cli-v0.8.1/altr
+            chmod +x "$HOME/.local/bin/altr"
+          fi
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/altr" --version
       - name: Sign in with saved session
         env:
           ALTARE_CFG: ${{ secrets.ALTARE_CFG }}
         run: |
+          set -euo pipefail
+          export PATH="$HOME/.local/bin:$PATH"
           mkdir -p ~/.config/altr
           printf '%s' "$ALTARE_CFG" > ~/.config/altr/config.json
           chmod 600 ~/.config/altr/config.json
@@ -29,6 +42,7 @@ jobs:
           CMD: ${{ inputs.cmd }}
         run: |
           set +e
+          export PATH="$HOME/.local/bin:$PATH"
           bash -c "$CMD" > /tmp/out.txt 2>&1
           rc=$?
           echo "EXIT=$rc" >> /tmp/out.txt
