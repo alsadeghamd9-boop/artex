@@ -341,6 +341,21 @@ RUN set -eux; \
     fi; \
     npm cache clean --force; \
     rm -rf /var/lib/apt/lists/*
+
+# Preinstall the open-source pentest-mcp MCP server (19 tools: nmap, nuclei,
+# ffuf, sqlmap, httpx, subfinder, hydra, hashcat, john, tcpdump, gobuster, nikto)
+# and link its CLI into /usr/local/bin, so the seeded stdio MCP row starts offline
+# without npx reaching the npm registry.
+ARG PENTEST_MCP_VERSION=0.9.0
+RUN set -eux; \
+    mkdir -p /opt/pentest-mcp; \
+    npm install --prefix /opt/pentest-mcp --omit=dev --ignore-scripts --no-audit --no-fund \
+      "pentest-mcp@${PENTEST_MCP_VERSION}"; \
+    got="$(node -p "require('/opt/pentest-mcp/node_modules/pentest-mcp/package.json').version")"; \
+    test "${got}" = "${PENTEST_MCP_VERSION}"; \
+    test -x /opt/pentest-mcp/node_modules/.bin/pentest-mcp; \
+    ln -sf /opt/pentest-mcp/node_modules/.bin/pentest-mcp /usr/local/bin/pentest-mcp; \
+    npm cache clean --force
 # Agent processes run as the executor with HOME and XDG_CACHE_HOME in the data
 # directory (server/execpriv_unix.go); the browsers installed above stay in root's
 # cache, which /root's 0711 lets the executor reach.
