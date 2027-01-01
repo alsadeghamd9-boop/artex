@@ -1,0 +1,44 @@
+name: Import Arabic locale payload
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Payload zip URL
+        required: true
+      sha256:
+        description: Payload zip SHA-256
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the fork
+        uses: actions/checkout@v5
+
+      - name: Download, verify and unpack the payload
+        env:
+          URL: ${{ inputs.url }}
+          SHA: ${{ inputs.sha256 }}
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors "$URL" -o /tmp/payload.zip
+          echo "$SHA  /tmp/payload.zip" | sha256sum -c -
+          rm -rf /tmp/payload
+          mkdir -p /tmp/payload
+          unzip -q /tmp/payload.zip -d /tmp/payload
+          cp -a /tmp/payload/. .
+          chmod +x .devcontainer/codespaces-start.sh
+
+      - name: Commit the Arabic UI payload
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Add Arabic UI locale (ar), RTL styles, fork image workflow and Codespaces image selection"
+          git push origin main
