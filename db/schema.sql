@@ -994,6 +994,13 @@ INSERT INTO mcp_servers (name, transport, url, env, enabled)
 VALUES ('ScopeSentry', 'http', NULL, '{"X-API-Key":""}', false)
 ON CONFLICT (name) DO NOTHING;
 
+-- Built-in REA (Reverse Engineer Anything) MCP server, installed in the image at
+-- /usr/local/bin/rea (morluto/rea, MIT). Speaks MCP over stdio via `rea mcp`.
+-- Inserted only when missing; never overwrites a server the user has configured.
+INSERT INTO mcp_servers (name, transport, command, args, env, enabled)
+VALUES ('rea', 'stdio', '/usr/local/bin/rea', '["mcp"]', '{}', true)
+ON CONFLICT (name) DO NOTHING;
+
 CREATE TABLE IF NOT EXISTS mcp_tools_cache (
     id            BIGSERIAL PRIMARY KEY,
     server_id     BIGINT NOT NULL REFERENCES mcp_servers(id) ON DELETE CASCADE,

@@ -357,6 +357,22 @@ RUN set -eux; \
     ln -sf /opt/pentest-mcp/node_modules/.bin/pentest-mcp /usr/local/bin/pentest-mcp; \
     npm cache clean --force
 
+# Preinstall the open-source REA (Reverse Engineer Anything) MCP server
+# (morluto/rea, MIT): reverse engineering for native binaries, JavaScript/Electron,
+# .NET assemblies, Android packages and websites. It speaks MCP over stdio
+# (`rea mcp`) and starts offline because the package is installed here, not via npx.
+ARG REA_VERSION=7.1.0
+RUN set -eux; \
+    mkdir -p /opt/rea; \
+    npm install --prefix /opt/rea --omit=dev --ignore-scripts --no-audit --no-fund \
+      "rea-agents@${REA_VERSION}"; \
+    got="$(node -p "require('/opt/rea/node_modules/rea-agents/package.json').version")"; \
+    test "${got}" = "${REA_VERSION}"; \
+    test -f /opt/rea/node_modules/rea-agents/scripts/rea.mjs; \
+    chmod +x /opt/rea/node_modules/rea-agents/scripts/rea.mjs; \
+    ln -sf /opt/rea/node_modules/rea-agents/scripts/rea.mjs /usr/local/bin/rea; \
+    npm cache clean --force
+
 # Preinstall three complementary open-source MCP servers, each in its own venv,
 # so the seeded stdio rows start without pip reaching the network at runtime:
 # - cve-mcp (mukul975/cve-mcp-server, Apache-2.0, pinned commit): CVE/EPSS/KEV/
