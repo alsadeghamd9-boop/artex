@@ -16,6 +16,6 @@ jobs:
             q chains "SELECT task_id,profile_id,position,status,left(last_error,200) AS last_error,exhausted_at FROM task_llm_profiles ORDER BY task_id,position"
             q tasks "SELECT id,name,status,paused,llm_profile_id,active_llm_profile_id,llm_chain_revision,llm_failover_state,llm_failover_reason,exploration_id,updated_at FROM tasks ORDER BY id"
             q agents "SELECT key,name,role,enabled,llm_profile_id FROM agents ORDER BY id"
-            q task5_activity "SELECT id,worker,kind,is_error,left(summary,240) AS summary,left(detail,500) AS detail,created_at FROM activity WHERE exploration_id=(SELECT exploration_id FROM tasks WHERE id=5) AND (worker=%s OR kind LIKE %s OR is_error) ORDER BY id DESC LIMIT 25"
-            q recent_sys_activity "SELECT a.id,a.exploration_id,a.worker,a.kind,a.is_error,left(a.summary,240) AS summary,left(a.detail,500) AS detail,a.created_at FROM activity a WHERE a.worker=%s OR a.kind LIKE %s ORDER BY a.id DESC LIMIT 30"
+            q task5_activity "SELECT id,worker,kind,is_error,left(summary,240) AS summary,left(detail,500) AS detail,created_at FROM activity WHERE exploration_id=(SELECT exploration_id FROM tasks WHERE id=5) AND (worker=''system'' OR kind LIKE ''llm%'' OR is_error) ORDER BY id DESC LIMIT 25"
+            q recent_sys_activity "SELECT a.id,a.exploration_id,a.worker,a.kind,a.is_error,left(a.summary,240) AS summary,left(a.detail,500) AS detail,a.created_at FROM activity a WHERE a.worker=''system'' OR a.kind LIKE ''llm%'' ORDER BY a.id DESC LIMIT 30"
           ' 2>&1
