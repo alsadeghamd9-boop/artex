@@ -64,6 +64,23 @@ func IsQuotaExhaustedResponse(statusCode int, message string) bool {
 			return true
 		}
 	}
+	// Free-tier daily/hourly quotas and OpenRouter's free-model limit are
+	// exhausted for the rest of the period, not a short burst rate limit: the
+	// task must rotate to another provider instead of retrying this one. Check
+	// these markers BEFORE transientQuotaLimit, which matches "rate limit".
+	exhaustedPeriodMarkers := []string{
+		"free_rate_limited", "free-models-per-day", "free models per day",
+		"free-models-per-hour", "free models per hour",
+		"requests per day", "request per day", "tokens per day", "token per day",
+		"daily limit", "daily quota", "daily request", "daily token",
+		"generaterequestsperday", "per day per project", "generate_requests_per_day",
+		"rpd limit", "rpd quota", "quota per day",
+	}
+	for _, marker := range exhaustedPeriodMarkers {
+		if strings.Contains(message, marker) {
+			return true
+		}
+	}
 	// Provider APIs frequently describe an ordinary rate limit as "quota
 	// exceeded", especially Google-style responses containing a quota metric.
 	// These limits recover with time and must stay on the current provider.

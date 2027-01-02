@@ -19,6 +19,17 @@ import (
 //   - Chain order = active profile → the rest by priority DESC, excluding pool_exclude ones;
 //   - Circuit-breaker state is process-wide (s.llmHealth); rebuilding the pool does not clear it.
 
+// toolFitForConfig derives the per-profile tool catalogue limits. The token
+// window is passed only when the profile configured one; the default 200K is
+// not a real limit and must not compact large-context profiles.
+func toolFitForConfig(cfg agent.Config) llmpool.ToolFit {
+	window := 0
+	if cfg.ContextWindowK > 0 {
+		window = cfg.ContextWindowK * 1000
+	}
+	return llmpool.ToolFitFor(cfg.Format, cfg.BaseURL, window)
+}
+
 // newLLMHealthRegistry builds the process-wide circuit-breaker registry, mirroring
 // state into PG so a cooling-off window survives a restart. Writes are async.
 // The in-memory copy is authoritative. The returned syncer is nil when there is
@@ -281,7 +292,7 @@ func (s *Server) poolMember(p *db.LLMProfile, rank int, retry db.LLMRetryPolicy,
 		// Actual window, not CompactionWindow(): that helper floors at 32K for
 		// compaction math, which would let an 8K profile accept a 16K request
 		// and then 400 without failover.
-		WindowTokens: want.ContextWindowTokens(), Prov: prov,
+		WindowTokens: want.ContextWindowTokens(), ToolFit: toolFitForConfig(want), Prov: prov,
 	}
 }
 
@@ -323,7 +334,7 @@ func (s *Server) poolFromProfiles(head *db.LLMProfile, headProv llm.Provider, he
 	members := []*llmpool.Member{{
 		ID: head.ID, Name: head.Name, Model: head.Model, Format: head.Format,
 		Priority: head.Priority, Active: head.IsDefault, Rank: llmpool.RankActive,
-		WindowTokens: headCfg.ContextWindowTokens(), Prov: headProv,
+		WindowTokens: headCfg.ContextWindowTokens(), ToolFit: toolFitForConfig(headCfg), Prov: headProv,
 	}}
 	retry := s.retryPolicy()
 	for _, p := range profs {

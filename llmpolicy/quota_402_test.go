@@ -76,3 +76,49 @@ func TestIsQuotaExhaustedResponseSlashSeparatedRateUnits(t *testing.T) {
 		})
 	}
 }
+
+func TestIsQuotaExhaustedFreeDailyLimitsRotate(t *testing.T) {
+	cases := []struct {
+		name string
+		msg  string
+		want bool
+	}{
+		{
+			"OpenRouter free daily rate limit",
+			`openai: status 429: {"error":{"code":429,"message":"Rate limit exceeded: free-models-per-day. Add 10 credits to unlock 1000 free model requests per day","type":"free_rate_limited"}}`,
+			true,
+		},
+		{
+			"OpenRouter free_rate_limited type only",
+			`status 429: {"error":{"type":"free_rate_limited","message":"rate limit exceeded"}}`,
+			true,
+		},
+		{
+			"Gemini per-day free tier quota",
+			`status 429: Quota exceeded for quota metric 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' and limit 'GenerateRequestsPerDayPerProjectPerModel-FreeTier'`,
+			true,
+		},
+		{
+			"daily quota wording with rate limit",
+			"HTTP 429: rate limit exceeded: daily quota reached",
+			true,
+		},
+		{
+			"Gemini per-minute free tier stays transient",
+			`status 429: Quota exceeded for quota metric 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier'`,
+			false,
+		},
+		{
+			"generic 429 stays transient",
+			"status 429: rate limit exceeded, retry after 1s",
+			false,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := IsQuotaExhaustedMessage(tc.msg); got != tc.want {
+				t.Fatalf("IsQuotaExhaustedMessage(%q) = %v, want %v", tc.msg, got, tc.want)
+			}
+		})
+	}
+}

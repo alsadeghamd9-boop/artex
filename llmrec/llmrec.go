@@ -197,7 +197,7 @@ func (r *Recorder) Stream(ctx context.Context, req llm.CompletionRequest) iter.S
 		}
 		defer func() { finish(ctx.Err()) }()
 
-		for ev, err := range r.inner.Stream(spanCtx, req) {
+		for ev, err := range r.fitProvider().Stream(spanCtx, req) {
 			if err != nil {
 				finish(err)
 				yield(ev, err)
@@ -281,7 +281,7 @@ func hasStreamOutput(ev llm.StreamEvent) bool {
 func (r *Recorder) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Message, string, llm.Usage, error) {
 	ctx, c := r.beginCall(ctx, req)
 	spanCtx, span := r.startSpan(ctx, c.session, c.taskID, c.worker)
-	msg, stopReason, usage, err := r.inner.Complete(spanCtx, req)
+	msg, stopReason, usage, err := r.fitProvider().Complete(spanCtx, req)
 	r.endCompleteSpan(span, msg, stopReason, usage, err)
 	if err == nil {
 		reportStop(ctx, stopReason)

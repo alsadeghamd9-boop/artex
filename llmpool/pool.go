@@ -34,7 +34,11 @@ type Member struct {
 	// WindowTokens is the profile's context window in tokens. A member whose
 	// window can't hold the request is skipped rather than made to fail on it.
 	WindowTokens int
-	Prov         llm.Provider
+	// ToolFit caps the tool catalogue for this member. The skip check below uses
+	// the fitted request, so a small-context/free profile is still a candidate
+	// when its tools can be trimmed to fit.
+	ToolFit ToolFit
+	Prov    llm.Provider
 }
 
 // RankActive is the Rank the caller gives the chain head (the active profile, or
@@ -327,14 +331,16 @@ func (p *Pool) Complete(ctx context.Context, req llm.CompletionRequest) (llm.Mes
 // empty slice — if everything is filtered out, the head of the chain is tried
 // anyway, since stalling the engine is worse than one more failed request.
 func (p *Pool) order(req llm.CompletionRequest) []*Member {
-	est := estimateTokens(req)
 	var open []*Member
 	for _, m := range p.members {
 		if p.health.IsOpen(m.ID) {
 			continue
 		}
-		if m.WindowTokens > 0 && est > m.WindowTokens {
-			continue // would 400 on length — not a useful failover target
+		if m.WindowTokens > 0 {
+			fitted, _ := FitRequest(req, m.ToolFit)
+			if estimateTokens(fitted) > m.WindowTokens {
+				continue // would 400 on length — not a useful failover target
+			}
 		}
 		open = append(open, m)
 	}
@@ -439,7 +445,7 @@ func shouldFailover(ctx context.Context, err error) bool {
 		// exhausted quota/credit as HTTP 400 rather than 402; that must fail
 		// over too. A malformed/over-long 400 still fails identically everywhere
 		// and does not.
-		return isContentPolicyRefusal(err) || llmpolicy.IsQuotaExhaustedMessage(err.Error())
+		return isContentPolicyRefusal(err) || llmpolicy.IsQuotaExhaustedMessage(err.Error()) || IsRequestSizeError(err)
 	case code == 401, code == 402, code == 403, code == 404, code == 408, code == 429:
 		return true
 	case code == 413:
@@ -509,6 +515,9 @@ func refusalReason(stopReason string) string {
 func logReason(err error) string {
 	if tooLarge(err) {
 		return "status 413: request too large"
+	}
+	if IsToolSizeError(err) {
+		return "tool catalogue too large for provider"
 	}
 	if isContentPolicyRefusal(err) {
 		return "content refused by the provider"

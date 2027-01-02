@@ -91,6 +91,14 @@ func isQuotaExhaustedError(err error) bool {
 	return err != nil && agent.IsQuotaExhaustedMessage(err.Error())
 }
 
+// taskLLMProfileAdvance reports whether a call failure must advance the task's
+// LLM profile chain immediately. Quota exhaustion is permanent for the period;
+// a tool catalogue/request too large for this profile will not shrink on the
+// next identical call, so another chain member should try instead of stalling.
+func taskLLMProfileAdvance(err error) bool {
+	return isQuotaExhaustedError(err) || (err != nil && llmpool.IsRequestSizeError(err))
+}
+
 // Consecutive-failure escalation (ouroboros cost-tier take, #99): quota
 // exhaustion already advances the chain, but a profile that keeps failing with
 // plain runtime errors (bad key, persistent 5xx, broken model output) would
@@ -435,7 +443,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		}
 		// Non-quota failures on a chain profile escalate after a consecutive
 		// streak (#99): same advance path as quota exhaust, truthful reason.
-		if selection.profileID != 0 && !isQuotaExhaustedError(callErr) && ctx.Err() == nil {
+		if selection.profileID != 0 && !taskLLMProfileAdvance(callErr) && ctx.Err() == nil {
 			if noteLLMCallFailure(taskID, selection.profileID) {
 				cause := fmt.Errorf("profile #%d failed %d consecutive calls (last: %w)", selection.profileID, llmFailStreakThreshold, callErr)
 				transition, markErr := hooks.exhaust(selection, cause)
@@ -457,7 +465,7 @@ func completeTaskLLM(ctx context.Context, taskID string, req llm.CompletionReque
 		}
 		// profileID=0: the explicit chain was cleared; non-quota error: pass through. Neither changes the task failover state.
 		// A canceled call must not persist exhaustion or advance the chain.
-		if ctx.Err() != nil || selection.profileID == 0 || !isQuotaExhaustedError(callErr) {
+		if ctx.Err() != nil || selection.profileID == 0 || !taskLLMProfileAdvance(callErr) {
 			return llm.Message{}, "", total, callErr
 		}
 		transition, markErr := hooks.exhaust(selection, callErr)
@@ -600,7 +608,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			// streak (#99), mirroring completeTaskLLM. Escalation only applies to
 			// uncommitted streams: once events reached the caller, replaying on a
 			// new profile could duplicate delivered output, so the error surfaces.
-			if selection.profileID != 0 && !committed && !isQuotaExhaustedError(streamErr) && ctx.Err() == nil {
+			if selection.profileID != 0 && !committed && !taskLLMProfileAdvance(streamErr) && ctx.Err() == nil {
 				if noteLLMCallFailure(taskID, selection.profileID) {
 					cause := fmt.Errorf("profile #%d failed %d consecutive calls (last: %w)", selection.profileID, llmFailStreakThreshold, streamErr)
 					transition, markErr := hooks.exhaust(selection, cause)
@@ -626,7 +634,7 @@ func streamTaskLLM(ctx context.Context, taskID string, req llm.CompletionRequest
 			// bundle was still in use. Agent/global fallback errors follow the legacy
 			// behavior and never mutate task failover state.
 			// A canceled call must not persist exhaustion or advance the chain.
-			if ctx.Err() != nil || selection.profileID == 0 || !isQuotaExhaustedError(streamErr) {
+			if ctx.Err() != nil || selection.profileID == 0 || !taskLLMProfileAdvance(streamErr) {
 				if committed && ctx.Err() != nil && (selection.profileID != 0 || selection.escalation != nil) && isQuotaExhaustedError(streamErr) {
 					// Output already reached the caller: keep the router-handled
 					// wrapping so the worker does not replay executed side effects.
@@ -731,7 +739,7 @@ func isRetryableStreamError(err error) bool {
 	if err == nil {
 		return false
 	}
-	if isQuotaExhaustedError(err) || llmpolicy.IsThinkingCompatibilityRetried(err) {
+	if isQuotaExhaustedError(err) || llmpool.IsRequestSizeError(err) || llmpolicy.IsThinkingCompatibilityRetried(err) {
 		return false
 	}
 	s := strings.ToLower(err.Error())
@@ -998,6 +1006,8 @@ func (s *Server) emitTaskLLMTransition(t *Task, transition db.TaskLLMTransition,
 	reasonLabel := "failed consecutive calls"
 	if isQuotaExhaustedError(cause) {
 		reasonLabel = "quota exhausted"
+	} else if cause != nil && llmpool.IsRequestSizeError(cause) {
+		reasonLabel = "request/tools too large"
 	}
 	summary := fmt.Sprintf("%s %s", llmAuditProfileLabel(previous), reasonLabel)
 	if transition.NextProfileID != nil {
